@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pupil Progress Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a; /* bg-slate-900 */
+            color: #e2e8f0; /* text-slate-200 */
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(51, 65, 85, 0.5);
+            transition: border-color 0.5s ease, box-shadow 0.5s ease, border-width 0.5s ease;
+        }
+        .neon-text {
+            text-shadow: 0 0 5px rgba(59, 130, 246, 0.8), 0 0 10px rgba(59, 130, 246, 0.6);
+        }
+        .neon-border {
+            border-color: rgba(59, 130, 246, 0.5);
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.4), inset 0 0 10px rgba(59, 130, 246, 0.3);
+        }
+        .fade-in-up {
+            animation: fadeInUp 0.8s ease-out forwards;
+            opacity: 0;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-left-color: #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        /* Glow effect styles for progress value text */
+        .glow-green {
+            /* Brighter green glow */
+            text-shadow: 0 0 8px rgba(52, 211, 153, 0.9), 0 0 12px rgba(52, 211, 153, 0.7);
+        }
+        .glow-red {
+            /* Brighter red glow */
+            text-shadow: 0 0 8px rgba(239, 68, 68, 0.9), 0 0 12px rgba(239, 68, 68, 0.7);
+        }
+        .glow-gold {
+            /* Brighter yellow/gold glow */
+            text-shadow: 0 0 8px rgba(250, 204, 21, 0.9), 0 0 12px rgba(250, 204, 21, 0.7);
+        }
+        /* Glow effect styles for the panel itself */
+        .panel-glow-green {
+            /* More pronounced green border and shadow */
+            border-width: 3px;
+            border-color: rgba(52, 211, 153, 1);
+            box-shadow: 0 0 35px rgba(52, 211, 153, 0.7);
+        }
+        .panel-glow-red {
+            /* More pronounced red border and shadow */
+            border-width: 3px;
+            border-color: rgba(239, 68, 68, 1);
+            box-shadow: 0 0 35px rgba(239, 68, 68, 0.7);
+        }
+        .panel-glow-gold {
+            /* More pronounced yellow/gold border and shadow */
+            border-width: 3px;
+            border-color: rgba(250, 204, 21, 1);
+            box-shadow: 0 0 35px rgba(250, 204, 21, 0.7);
+        }
+        /* Styles for Effort Grade Splash */
+        .effort-splash-1 { border-color: rgba(239, 68, 68, 0.8); }
+        .effort-splash-2 { border-color: rgba(250, 204, 21, 0.8); }
+        .effort-splash-3 { border-color: rgba(52, 211, 153, 0.8); }
+        .effort-splash-4 { border-color: rgba(168, 85, 247, 0.8); }
+
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- Sticky Logo -->
+    <div class="fixed top-4 left-4 z-50">
+        <div class="w-16 h-16 glass-panel rounded-full flex items-center justify-center">
+            <svg class="w-10 h-10 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+        </div>
+    </div>
+
+    <div class="w-full max-w-7xl mx-auto">
+
+        <!-- Login Screen -->
+        <div id="login-screen" class="w-full max-w-md mx-auto">
+            <div class="glass-panel p-8 rounded-2xl text-center fade-in-up">
+                <h1 class="font-orbitron text-4xl font-bold mb-4 neon-text text-blue-400">PUPIL PORTAL</h1>
+                <p class="text-slate-400 mb-8">Authenticate to access your progress dashboard.</p>
+                <div class="space-y-6">
+                    <input type="email" id="email-input" placeholder="Enter your school ID..." class="w-full bg-slate-800/50 text-slate-200 px-4 py-3 rounded-lg border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300">
+                    <button id="login-button" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-500/50 transition-all duration-300 flex items-center justify-center space-x-2">
+                        <span>ACCESS DASHBOARD</span>
+                    </button>
+                </div>
+                <p id="error-message" class="text-red-400 mt-6 h-5"></p>
+            </div>
+        </div>
+
+        <!-- Dashboard Screen (hidden by default) -->
+        <div id="dashboard-screen" class="hidden">
+            <header class="flex flex-wrap justify-between items-center mb-8 gap-4 fade-in-up pl-24">
+                <div>
+                    <h1 class="font-orbitron text-4xl font-bold neon-text text-blue-400">Welcome, <span id="pupil-name-header"></span></h1>
+                    <p class="text-slate-400">Your mission progress is updated in real-time.</p>
+                </div>
+                <button id="logout-button" class="glass-panel font-bold py-2 px-5 rounded-lg hover:bg-blue-500/20 transition duration-300">Logout</button>
+            </header>
+
+            <!-- Effort Grade Splash -->
+            <div id="effort-splash" class="glass-panel p-4 rounded-2xl flex items-center space-x-4 mb-8 fade-in-up" style="animation-delay: 100ms;">
+                <div id="effort-icon" class="w-12 h-12 flex-shrink-0 flex items-center justify-center"></div>
+                <div>
+                    <h2 id="effort-title" class="font-orbitron text-xl">Current Effort Grade</h2>
+                    <p id="effort-message" class="text-slate-400">Your effort analysis will appear here.</p>
+                </div>
+            </div>
+
+            <main class="grid grid-cols-1 gap-8">
+                <!-- Main Chart Panel -->
+                <div class="glass-panel p-6 rounded-2xl fade-in-up" style="animation-delay: 200ms;">
+                    <h2 class="font-orbitron text-2xl mb-4 text-slate-300">Performance Trajectory</h2>
+                    <div class="h-96">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Stats Panel -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8">
+                    <div class="glass-panel p-6 rounded-2xl text-center fade-in-up" style="animation-delay: 400ms;">
+                        <h3 class="font-orbitron text-lg text-slate-400 mb-2">TARGET GRADE</h3>
+                        <p id="target-grade" class="text-6xl font-bold text-cyan-400 neon-text">--</p>
+                    </div>
+                    <div class="glass-panel p-6 rounded-2xl text-center fade-in-up" style="animation-delay: 500ms;">
+                        <h3 class="font-orbitron text-lg text-slate-400 mb-2">CURRENT GRADE</h3>
+                        <p id="current-grade" class="text-6xl font-bold text-purple-400 neon-text">--</p>
+                    </div>
+                    <div id="progress-panel" class="glass-panel p-6 rounded-2xl text-center fade-in-up flex flex-col justify-center" style="animation-delay: 600ms;">
+                        <h3 class="font-orbitron text-lg text-slate-400 mb-2">PROGRESS VS TARGET</h3>
+                        <div class="flex items-center justify-center space-x-2">
+                            <span id="progress-icon" class="w-10 h-10"></span>
+                            <p id="progress-value" class="text-6xl font-bold">--</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-6 rounded-2xl text-center fade-in-up" style="animation-delay: 700ms;">
+                        <h3 class="font-orbitron text-lg text-slate-400 mb-2">OVERALL SCORE</h3>
+                        <p id="running-percentage" class="text-6xl font-bold text-amber-400 neon-text">--</p>
+                    </div>
+                    <div class="glass-panel p-6 rounded-2xl text-center fade-in-up" style="animation-delay: 800ms;">
+                        <h3 class="font-orbitron text-lg text-slate-400 mb-2">CLASS AVERAGE</h3>
+                        <p id="class-average" class="text-6xl font-bold text-indigo-400 neon-text">--%</p>
+                    </div>
+                    <div class="glass-panel p-6 rounded-2xl text-center fade-in-up" style="animation-delay: 900ms;">
+                        <h3 class="font-orbitron text-lg text-slate-400 mb-2">TOTAL MARKS SCORED</h3>
+                        <p id="total-marks" class="text-5xl font-bold text-slate-300">--</p>
+                    </div>
+                </div>
+
+                <!-- Next Grade Target Panel -->
+                <div id="next-grade-advice-container" class="glass-panel p-6 rounded-2xl fade-in-up" style="animation-delay: 1000ms;">
+                    <!-- Dynamic content will be injected here -->
+                </div>
+
+                <!-- Advice Panel -->
+                <div class="glass-panel p-6 rounded-2xl fade-in-up" style="animation-delay: 1100ms;">
+                    <h2 id="advice-title" class="font-orbitron text-2xl mb-3 text-slate-300">Mission Status</h2>
+                    <p id="advice-message" class="text-slate-400 text-lg">Your targeted advice will appear here once your data is loaded.</p>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRLoewck1HUEhZbQaqKO_EcbSjqOOwFpX3DaQEH83WDaVyYGE2JEZjU_GehWP7ZtX4SDR-0ymXdOvgO/pub?output=csv';
+        let progressChartInstance = null;
+        
+        // --- EASILY EDITABLE ADVICE SECTION ---
+        const adviceMessages = {
+            aboveTarget: {
+                title: "Exceeding Expectations!",
+                message: "Stellar work! You're currently performing above your target. To maintain this trajectory, focus on consolidating your knowledge. Try helping a classmate with a topic you're confident in – teaching others is a great way to solidify your own understanding."
+            },
+            onTarget: {
+                title: "On Track!",
+                message: "You are on course and meeting your target. Consistency is key. Identify one area from your recent quizzes where you dropped a few marks and dedicate a short study session to it. Small, consistent efforts will push you into the 'above target' zone."
+            },
+            belowTarget: {
+                title: "Course Correction Needed.",
+                message: "You're currently below your target, but this is a great opportunity to refocus. Look at the chart and identify the topics from your lowest-scoring quizzes. Don't hesitate to ask for help on these specific areas. A targeted effort now will make a huge difference."
+            },
+            default: {
+                 title: "Awaiting Data...",
+                 message: "Your journey is just beginning. As you complete more quizzes, your performance data will appear here, along with targeted advice to help you succeed."
+            }
+        };
+
+        // --- DOM ELEMENT REFERENCES ---
+        const loginScreen = document.getElementById('login-screen');
+        const dashboardScreen = document.getElementById('dashboard-screen');
+        const loginButton = document.getElementById('login-button');
+        const logoutButton = document.getElementById('logout-button');
+        const emailInput = document.getElementById('email-input');
+        const errorMessage = document.getElementById('error-message');
+
+        // --- EVENT LISTENERS ---
+        loginButton.addEventListener('click', handleLogin);
+        logoutButton.addEventListener('click', handleLogout);
+        emailInput.addEventListener('keyup', (event) => {
+            if (event.key === 'Enter') handleLogin();
+        });
+
+        // --- CORE FUNCTIONS ---
+
+        /**
+         * Handles the entire login process.
+         */
+        async function handleLogin() {
+            const email = emailInput.value.trim().toLowerCase();
+            if (!email) {
+                showError('Email address is required.');
+                return;
+            }
+
+            loginButton.disabled = true;
+            loginButton.innerHTML = `<div class="loader"></div><span>AUTHENTICATING...</span>`;
+            errorMessage.textContent = '';
+
+            try {
+                const studentData = await fetchStudentData(email);
+                if (studentData) {
+                    displayDashboard(studentData);
+                } else {
+                    showError('Access Denied. Check your School ID.');
+                }
+            } catch (error) {
+                console.error('Error during login:', error);
+                showError('Connection error. Could not reach data source.');
+            } finally {
+                loginButton.disabled = false;
+                loginButton.innerHTML = '<span>ACCESS DASHBOARD</span>';
+            }
+        }
+        
+        /**
+         * Handles the logout process.
+         */
+        function handleLogout() {
+            dashboardScreen.classList.add('hidden');
+            loginScreen.classList.remove('hidden');
+            emailInput.value = '';
+            if (progressChartInstance) {
+                progressChartInstance.destroy();
+            }
+        }
+
+        /**
+         * Fetches and parses all required data from the Google Sheet CSV.
+         * @param {string} email The email address to search for.
+         * @returns {object|null} An object containing all student data, or null if not found.
+         */
+        async function fetchStudentData(email) {
+            // FIX: Switched to a different CORS proxy to resolve "Failed to fetch" errors.
+            const proxiedUrl = `https://corsproxy.io/?${encodeURIComponent(CSV_URL)}`;
+            const response = await fetch(proxiedUrl);
+
+            if (!response.ok) throw new Error(`Failed to fetch CSV: ${response.status}`);
+            
+            const csvText = await response.text();
+            const rows = csvText.split(/\r?\n/).map(row => row.trim());
+            if (rows.length < 2) return null;
+
+            const gradeBoundaries = {};
+            const gradeBoundaryValueIndex = 93; 
+            const gradeBoundaryNameIndex = 94;
+
+            const cleanField = (field) => {
+                if (!field) return '';
+                let cleaned = field.trim();
+                if (cleaned.startsWith('"') && cleaned.endsWith('"')) {
+                    cleaned = cleaned.slice(1, -1);
+                }
+                return cleaned;
+            };
+
+            for (let i = 1; i < rows.length; i++) {
+                const columns = rows[i].split(',');
+                const gradeName = cleanField(columns[gradeBoundaryNameIndex]);
+                const gradeValue = parseFloat(cleanField(columns[gradeBoundaryValueIndex]));
+                if (gradeName && !isNaN(gradeValue)) {
+                    gradeBoundaries[gradeName] = gradeValue;
+                }
+            }
+            
+            let pupilData = null;
+            const allStudentsStats = [];
+            const headerColumns = rows[0].split(',');
+
+            for (let i = 1; i < rows.length; i++) {
+                const columns = rows[i].split(',');
+                if (columns.length < 10) continue;
+
+                const classCode = cleanField(columns[2]).toLowerCase();
+                const runningPercentageFromSheet = cleanField(columns[6]);
+                const percentage = parseInt(runningPercentageFromSheet, 10) || 0;
+
+                allStudentsStats.push({
+                    classCode: classCode,
+                    percentage: percentage
+                });
+
+                if (cleanField(columns[0]).toLowerCase() === email) {
+                    const quizzes = [];
+                    let runningTotalAvailableMarks = 0;
+
+                    for (let j = 10; j < columns.length; j += 3) {
+                        const availableMarks = parseFloat(columns[j]);
+                        const score = parseFloat(columns[j + 1]);
+                        const date = columns[j + 2];
+                        const quizNameRaw = headerColumns[j+1] ? cleanField(headerColumns[j+1]) : '';
+                        const quizName = quizNameRaw.replace(' Score', '').trim() || `Quiz ${quizzes.length + 1}`;
+
+                        if (!isNaN(score) && date && date.trim() !== '') {
+                            const percentage = !isNaN(availableMarks) && availableMarks > 0 ? (score / availableMarks) * 100 : 0;
+                            quizzes.push({ name: quizName, date: date.trim(), score: Math.round(percentage) });
+                            if (!isNaN(availableMarks)) {
+                                runningTotalAvailableMarks += availableMarks;
+                            }
+                        }
+                    }
+
+                    pupilData = {
+                        name: cleanField(columns[1]) || 'N/A',
+                        classCode: classCode,
+                        targetGrade: cleanField(columns[4]) || 'N/A',
+                        runningTotalFromSheet: cleanField(columns[5]) || 'N/A',
+                        runningPercentageFromSheet: runningPercentageFromSheet || 'N/A',
+                        currentGrade: cleanField(columns[7]) || 'N/A',
+                        progress: cleanField(columns[8]) || 'N/A',
+                        effortGrade: cleanField(columns[9]) || 'N/A',
+                        quizzes: quizzes,
+                        gradeBoundaries: gradeBoundaries,
+                        runningTotalAvailableMarks: runningTotalAvailableMarks,
+                    };
+                }
+            }
+
+            if (!pupilData) return null;
+
+            const classMates = allStudentsStats.filter(student => student.classCode === pupilData.classCode);
+            const totalPercentage = classMates.reduce((sum, student) => sum + student.percentage, 0);
+            pupilData.classAverage = classMates.length > 0 ? Math.round(totalPercentage / classMates.length) : 0;
+
+            const gradeOrder = ['U', 'E', 'D', 'C', 'B', 'A', 'A*'];
+            const currentGradeIndex = gradeOrder.indexOf(pupilData.currentGrade);
+
+            if (currentGradeIndex !== -1 && currentGradeIndex < gradeOrder.length - 1) {
+                const nextGrade = gradeOrder[currentGradeIndex + 1];
+                const nextGradeBoundary = pupilData.gradeBoundaries[nextGrade];
+
+                if (nextGradeBoundary && pupilData.runningTotalAvailableMarks > 0) {
+                    const totalMarksNeeded = (nextGradeBoundary / 100) * pupilData.runningTotalAvailableMarks;
+                    const currentTotalScore = parseFloat(pupilData.runningTotalFromSheet);
+
+                    if (!isNaN(currentTotalScore)) {
+                        const pointsNeeded = Math.ceil(totalMarksNeeded) - currentTotalScore;
+                        if (pointsNeeded > 0) {
+                            pupilData.nextGrade = nextGrade;
+                            pupilData.pointsNeeded = pointsNeeded;
+                        }
+                    }
+                }
+            }
+
+            return pupilData;
+        }
+
+        /**
+         * Populates the dashboard with the student's data.
+         * @param {object} data The student data object from fetchStudentData.
+         */
+        function displayDashboard(data) {
+            document.getElementById('pupil-name-header').textContent = data.name;
+            document.getElementById('target-grade').textContent = data.targetGrade;
+            document.getElementById('current-grade').textContent = data.currentGrade;
+            
+            document.getElementById('total-marks').textContent = `${data.runningTotalFromSheet} out of ${data.runningTotalAvailableMarks}`;
+            document.getElementById('running-percentage').textContent = data.runningPercentageFromSheet;
+            document.getElementById('class-average').textContent = `${data.classAverage}%`;
+            
+            const progressValueEl = document.getElementById('progress-value');
+            const progressPanelEl = document.getElementById('progress-panel');
+            const progressIconEl = document.getElementById('progress-icon');
+            const progressText = data.progress || 'N/A';
+            
+            progressValueEl.classList.remove('glow-green', 'glow-red', 'glow-gold');
+            progressPanelEl.classList.remove('panel-glow-green', 'panel-glow-red', 'panel-glow-gold');
+            progressIconEl.innerHTML = '';
+
+            const adviceTitleEl = document.getElementById('advice-title');
+            const adviceMessageEl = document.getElementById('advice-message');
+            let advice;
+
+            const progressNum = parseInt(progressText, 10);
+
+            if (!isNaN(progressNum)) {
+                if (progressNum > 0) {
+                    progressValueEl.classList.add('glow-green');
+                    progressPanelEl.classList.add('panel-glow-green');
+                    advice = adviceMessages.aboveTarget;
+                    progressIconEl.innerHTML = `<svg class="w-10 h-10 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 19V5m0 0l-7 7m7-7l7 7"></path></svg>`;
+                } else if (progressNum < 0) {
+                    progressValueEl.classList.add('glow-red');
+                    progressPanelEl.classList.add('panel-glow-red');
+                    advice = adviceMessages.belowTarget;
+                    progressIconEl.innerHTML = `<svg class="w-10 h-10 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 5v14m0 0l-7-7m7 7l7-7"></path></svg>`;
+                } else {
+                    progressValueEl.classList.add('glow-gold');
+                    progressPanelEl.classList.add('panel-glow-gold');
+                    advice = adviceMessages.onTarget;
+                    progressIconEl.innerHTML = `<svg class="w-10 h-10 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 12h16"></path></svg>`;
+                }
+            } else {
+                advice = adviceMessages.default;
+            }
+            
+            progressValueEl.textContent = progressText;
+            adviceTitleEl.textContent = advice.title;
+            adviceMessageEl.textContent = advice.message;
+
+            const nextGradeAdviceContainer = document.getElementById('next-grade-advice-container');
+            nextGradeAdviceContainer.innerHTML = '';
+
+            if (data.nextGrade && data.pointsNeeded) {
+                nextGradeAdviceContainer.innerHTML = `
+                    <h3 class="font-orbitron text-xl text-cyan-400 mb-2">Next Grade Target</h3>
+                    <p class="text-slate-300 text-lg">You are only <strong class="text-2xl text-white">${data.pointsNeeded}</strong> more marks away from achieving a Grade <strong class="text-2xl text-white">${data.nextGrade}</strong>. A focused effort on the next quiz could get you there!</p>
+                `;
+            } else {
+                const gradeOrder = ['U', 'E', 'D', 'C', 'B', 'A', 'A*'];
+                if (data.currentGrade === gradeOrder[gradeOrder.length - 1]) {
+                     nextGradeAdviceContainer.innerHTML = `
+                        <h3 class="font-orbitron text-xl text-cyan-400 mb-2">Top Tier Performance!</h3>
+                        <p class="text-slate-300 text-lg">You've reached the highest grade! The challenge now is to maintain this excellent standard. Keep up the great work!</p>
+                    `;
+                }
+            }
+
+            const effortSplashEl = document.getElementById('effort-splash');
+            const effortIconEl = document.getElementById('effort-icon');
+            const effortTitleEl = document.getElementById('effort-title');
+            const effortMessageEl = document.getElementById('effort-message');
+            
+            effortSplashEl.className = 'glass-panel p-4 rounded-2xl flex items-center space-x-4 mb-8 fade-in-up';
+            
+            switch (data.effortGrade.trim()) {
+                case '1':
+                    effortSplashEl.classList.add('effort-splash-1');
+                    effortTitleEl.textContent = 'Effort Grade: Very Poor';
+                    effortMessageEl.textContent = 'Major improvement needed. Let\'s work on focus and participation in lessons.';
+                    effortIconEl.innerHTML = `<svg class="w-8 h-8 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path></svg>`;
+                    break;
+                case '2':
+                    effortSplashEl.classList.add('effort-splash-2');
+                    effortTitleEl.textContent = 'Effort Grade: Needs Improvement';
+                    effortMessageEl.textContent = 'Some effort is being made, but more consistency is required to reach your potential.';
+                    effortIconEl.innerHTML = `<svg class="w-8 h-8 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                    break;
+                case '3':
+                    effortSplashEl.classList.add('effort-splash-3');
+                    effortTitleEl.textContent = 'Effort Grade: Good';
+                    effortMessageEl.textContent = 'Good, consistent effort is being applied. Keep up this positive approach!';
+                    effortIconEl.innerHTML = `<svg class="w-8 h-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                    break;
+                case '4':
+                    effortSplashEl.classList.add('effort-splash-4');
+                    effortTitleEl.textContent = 'Effort Grade: Independent Learner';
+                    effortMessageEl.textContent = 'Exceptional effort! You are taking control of your learning and going above and beyond.';
+                    effortIconEl.innerHTML = `<svg class="w-8 h-8 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>`;
+                    break;
+                default:
+                    effortTitleEl.textContent = 'Effort Grade: Not Available';
+                    effortMessageEl.textContent = 'Your effort grade has not been recorded yet.';
+                    effortIconEl.innerHTML = ``;
+            }
+
+            loginScreen.classList.add('hidden');
+            dashboardScreen.classList.remove('hidden');
+
+            createOrUpdateChart(data.quizzes, data.targetGrade, data.gradeBoundaries);
+        }
+
+        /**
+         * Creates or updates the performance chart using the Chart.js library.
+         * @param {Array} quizData An array of the student's quiz scores and dates.
+         * @param {string} targetGrade The student's target grade as a string (e.g., "B").
+         * @param {object} gradeBoundaries A map of grade names to percentage values (e.g., {"A": 85, "B": 75}).
+         */
+        function createOrUpdateChart(quizData, targetGrade, gradeBoundaries) {
+            const ctx = document.getElementById('progressChart').getContext('2d');
+            if (progressChartInstance) {
+                progressChartInstance.destroy();
+            }
+
+            if (!quizData || quizData.length === 0) {
+                const canvas = document.getElementById('progressChart');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#94a3b8'; // text-slate-400
+                ctx.font = "16px 'Inter', sans-serif";
+                ctx.fillText('No quiz data available to display a chart.', canvas.width / 2, canvas.height / 2);
+                ctx.restore();
+                return;
+            }
+
+            const labels = quizData.map(q => q.name);
+            const scores = quizData.map(q => q.score);
+            
+            const targetScore = gradeBoundaries[targetGrade] || 0;
+            const targetData = Array(labels.length).fill(targetScore);
+
+            progressChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Your Score',
+                            data: scores,
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: 'rgba(59, 130, 246, 1)',
+                            pointBorderColor: '#fff',
+                            pointHoverRadius: 7,
+                            pointRadius: 5,
+                        },
+                        {
+                            label: 'Target Grade Line',
+                            data: targetData,
+                            borderColor: 'rgba(22, 163, 74, 1)',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { color: '#94a3b8', font: { size: 14, family: "'Inter', sans-serif" } }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.8)',
+                            titleFont: { size: 16 }, bodyFont: { size: 14 },
+                            padding: 12, cornerRadius: 8, boxPadding: 4,
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true, max: 100,
+                            ticks: { color: '#94a3b8', callback: function(value) { return value + '%' } },
+                            grid: { color: 'rgba(51, 65, 85, 0.5)' }
+                        },
+                        x: {
+                            ticks: { color: '#94a3b8' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+        
+        /**
+         * A simple helper function to display an error message on the login screen.
+         * @param {string} message The error message to show.
+         */
+        function showError(message) {
+            errorMessage.textContent = message;
+        }
+    </script>
+</body>
+</html>
